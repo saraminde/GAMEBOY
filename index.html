@@ -65,6 +65,10 @@
   .loadmenu:not(.hidden) { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px; margin:0; max-height:none; background:rgba(0,0,0,.6); box-sizing:border-box; }
   .backupcard { width:100%; max-width:420px; max-height:80%; overflow-y:auto; background:var(--card); color:var(--text); border-radius:12px; padding:16px; }
   .loadmenu .backupcard button { background:var(--bg); color:var(--text); border:1px solid var(--line); padding:12px; margin:6px 0; }
+  @media (orientation: portrait) {
+    #game .ejs_canvas_parent { width:100% !important; height:auto !important; aspect-ratio:1 / 1; max-height:100%; background:#000000; }
+    #game .ejs_canvas_parent canvas { width:100% !important; height:100% !important; object-fit:contain; object-position:center; }
+  }
 </style>
 </head>
 <body>
@@ -124,7 +128,7 @@
     <span id="hint">게임 안에서 리포트를 쓰면 자동으로 보관돼요</span>
   </div>
   <div class="loadmenu hidden" id="loadmenu" style="flex-wrap:wrap"></div>
-  <button type="button" class="handle" id="fold" aria-expanded="true">메뉴 올리기</button>
+  <button type="button" class="handle" id="fold" aria-expanded="true">▲ 메뉴 올리기</button>
   <div id="game"></div>
 </section>
 
@@ -217,7 +221,7 @@
     var f = stage.classList.contains('folded'), m = hint.textContent;
     // 접혀 있어도 보관 중/실패 알림은 손잡이에 표시
     var warn = /보관 중|못했|실패/.test(m) ? ' (' + m + ')' : '';
-    $('fold').textContent = f ? '메뉴 내리기' + warn : '메뉴 올리기';
+    $('fold').textContent = f ? '▼ 메뉴 내리기' + warn : '▲ 메뉴 올리기';
     $('fold').setAttribute('aria-expanded', String(!f));
   }
   try { if (localStorage.getItem(FOLD) === '1') stage.classList.add('folded'); } catch (e) {}
@@ -470,7 +474,7 @@
       get: function () { return GM; },
       set: function (C) {
         var cfg = C.prototype.getRetroArchCfg;
-        C.prototype.getRetroArchCfg = function () { return cfg.call(this) + 'notification_show_fast_forward = "false"\n'; };
+        C.prototype.getRetroArchCfg = function () { return cfg.call(this) + 'notification_show_fast_forward = "false"\nvideo_viewport_bias_x = "0.500000"\nvideo_viewport_bias_y = "0.500000"\nvideo_viewport_bias_portrait_x = "0.500000"\nvideo_viewport_bias_portrait_y = "0.500000"\n'; };
         GM = C;
       }
     });
