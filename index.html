@@ -467,6 +467,40 @@
   });
   pick.addEventListener('drop', function (e) { var f = e.dataTransfer.files[0]; if (f) start(f); });
 
+  (function () {
+    var box = document.createElement('div');
+    box.style.cssText = 'margin:12px 0;display:flex;flex-direction:column;gap:8px';
+    var pick = $('pick') || $('file').parentNode;
+    pick.parentNode.insertBefore(box, pick.nextSibling);
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.multiple = true; inp.style.display = 'none';
+    function btn(text, fn) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = text;
+      b.style.cssText = 'padding:12px;text-align:left';
+      b.addEventListener('click', fn); return b;
+    }
+    function draw() {
+      dbOp('readonly', function (st) { return st.getAllKeys(); }).then(function (keys) {
+        box.textContent = '';
+        box.appendChild(inp);
+        box.appendChild(btn('＋ 게임 목록에 추가 (여러 개 선택 가능)', function () { inp.click(); }));
+        keys.filter(function (k) { return String(k).indexOf('rom:') === 0; }).forEach(function (k) {
+          box.appendChild(btn('▶ ' + String(k).slice(4), function () {
+            getKey(k).then(function (f) { if (f) start(f); });
+          }));
+        });
+      }).catch(function () {});
+    }
+    inp.addEventListener('change', function () {
+      var files = Array.prototype.filter.call(inp.files, function (f) { return /\.(gba|zip)$/i.test(f.name); });
+      Promise.all(files.map(function (f) {
+        return dbOp('readwrite', function (st) { return st.put(f, 'rom:' + f.name); });
+      })).then(function () { inp.value = ''; draw(); })
+        .catch(function () { alert('게임을 저장하지 못했어요. 저장 공간을 확인하세요.'); });
+    });
+    draw();
+  })();
+
   $('loadnow').addEventListener('click', openBackups);
   changeBtn.addEventListener('click', function () {
     flushSave();
