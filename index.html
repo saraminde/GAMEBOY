@@ -30,6 +30,7 @@
   #resume { display:flex; flex-direction:column; align-items:center; gap:2px; }
   #error { color:var(--text); font-weight:700; min-height:1.3em; font-size:14px; }
   details { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 16px; font-size:14px; }
+  .boxbtn { display:block; width:100%; margin:4px 0; box-sizing:border-box; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; font:inherit; font-size:14px; font-weight:700; color:inherit; text-align:left; cursor:pointer; }
   summary { cursor:pointer; font-weight:700; padding:4px 0; }
   .opts { display:grid; gap:14px; margin-top:12px; }
   .opts label { display:flex; justify-content:space-between; align-items:center; gap:12px; }
@@ -56,6 +57,14 @@
   .loadmenu { max-height:40vh; overflow-y:auto; }
   #game { flex:1; min-height:0; width:100%; max-width:1100px; margin:0 auto; }
   #game canvas { image-rendering:pixelated; }
+  #error:empty, #error:empty + details { margin-top:0; }
+  #error:empty { display:none; }
+  .setup > div:empty { display:none; }
+  #folderbox { margin-top:-10px !important; margin-bottom:0 !important; }
+  .setup > .boxbtn { margin-bottom:0; }
+  .loadmenu:not(.hidden) { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px; margin:0; max-height:none; background:rgba(0,0,0,.6); box-sizing:border-box; }
+  .backupcard { width:100%; max-width:420px; max-height:80%; overflow-y:auto; background:var(--card); color:var(--text); border-radius:12px; padding:16px; }
+  .loadmenu .backupcard button { background:var(--bg); color:var(--text); border:1px solid var(--line); padding:12px; margin:6px 0; }
 </style>
 </head>
 <body>
@@ -65,7 +74,7 @@
   <p>직접 소유한 카트리지에서 추출한 .gba 파일을 선택하세요. 파일은 이 기기 안에서만 쓰이고 업로드되지 않습니다.</p>
 
   <div id="resume" class="hidden">
-    <button class="play" id="playlast" type="button">▶ 플레이<small id="lastname"></small></button>
+    <button class="play" id="playlast" type="button">플레이<small id="lastname"></small></button>
     <button class="linkbtn" id="forget" type="button">저장된 ROM 지우기</button>
   </div>
 
@@ -98,15 +107,11 @@
   <details>
     <summary>세이브와 사용 팁</summary>
     <ul class="tips">
-      <li>게임 안에서 <b>리포트</b>를 쓰면 끝이에요. 화면 위에 "리포트 보관 완료"가 뜬 다음 끄세요. 다시 켜면 타이틀의 "이어서 하기"로 마지막 리포트부터 이어집니다.</li>
-      <li>상황은 1분마다(최근 5개)와 리포트할 때(최근 3개) 자동 백업돼요. 리포트가 이상하면 "백업 불러오기"에서 고른 뒤, 게임에서 다시 리포트하세요.</li>
-      <li>같은 ROM은 파일 이름이 바뀌어도 알아봐요. 예전 세이브가 안 보이면 "백업 불러오기"의 "다른 이름의 세이브"에서 고르세요.</li>
-      <li>한 번 연 ROM은 이 기기 브라우저에 기억되어, 다음부터 "플레이" 버튼 한 번으로 바로 시작됩니다. 다른 ROM을 고르면 교체돼요.</li>
-      <li>휴대폰은 화면에 가상 버튼이 자동으로 나타납니다. 가로로 돌리면 더 크게 쓸 수 있습니다.</li>
-      <li>세이브는 이 페이지를 연 주소별로 저장됩니다. 매번 같은 브라우저, 같은 방식으로 여세요.</li>
-      <li>시크릿 모드나 사이트 데이터 삭제를 하면 세이브도 지워집니다.</li>
-      <li>배터리 절약 모드를 끄면 훨씬 부드럽게 돌아갑니다.</li>
-    </ul>
+        <li>게임에서 <b>리포트</b> 후 "리포트 보관 완료"가 뜨면 꺼도 돼요.</li>
+        <li>문제가 생기면 "백업 불러오기"에서 고르고, 게임에서 다시 리포트하세요.</li>
+        <li>항상 같은 브라우저와 주소로 여세요.</li>
+        <li>사이트 데이터를 지우면 세이브도 지워져요.</li>
+      </ul>
   </details>
 </main>
 
@@ -119,7 +124,7 @@
     <span id="hint">게임 안에서 리포트를 쓰면 자동으로 보관돼요</span>
   </div>
   <div class="loadmenu hidden" id="loadmenu" style="flex-wrap:wrap"></div>
-  <button type="button" class="handle" id="fold" aria-expanded="true">▲ 메뉴 올리기</button>
+  <button type="button" class="handle" id="fold" aria-expanded="true">메뉴 올리기</button>
   <div id="game"></div>
 </section>
 
@@ -211,8 +216,8 @@
   function drawFold() {
     var f = stage.classList.contains('folded'), m = hint.textContent;
     // 접혀 있어도 보관 중/실패 알림은 손잡이에 표시
-    var warn = /보관 중|⚠/.test(m) ? ' (' + m + ')' : '';
-    $('fold').textContent = f ? '▼ 메뉴 내리기' + warn : '▲ 메뉴 올리기';
+    var warn = /보관 중|못했|실패/.test(m) ? ' (' + m + ')' : '';
+    $('fold').textContent = f ? '메뉴 내리기' + warn : '메뉴 올리기';
     $('fold').setAttribute('aria-expanded', String(!f));
   }
   try { if (localStorage.getItem(FOLD) === '1') stage.classList.add('folded'); } catch (e) {}
@@ -247,7 +252,7 @@
     var rec = { bytes: bytes.slice(), time: Date.now(), code: currentCode };
     lastPut = dbOp('readwrite', function (st) { return st.put(rec, 'sav:' + currentName); })
       .then(function () { return true; })
-      .catch(function () { lastSum = null; say('⚠ 리포트를 보관하지 못했어요. 저장 공간을 확인하세요'); return false; });
+      .catch(function () { lastSum = null; say('리포트를 보관하지 못했어요. 저장 공간을 확인하세요'); return false; });
   }
   function flushSave() {
     var emu = window.EJS_emulator;
@@ -265,7 +270,7 @@
     queue = queue.then(function () { return getKey(key); }).then(function (list) {
       list = [item].concat(list || []).slice(0, keep);
       return dbOp('readwrite', function (st) { return st.put(list, key); });
-    }).catch(function () { say('⚠ 상황 자동저장에 실패했어요. 저장 공간을 확인하세요'); });
+    }).catch(function () { say('상황 자동저장에 실패했어요. 저장 공간을 확인하세요'); });
   }
   function autoSnapshot(gap) {
     if (Date.now() - lastAuto < gap) return;
@@ -315,7 +320,18 @@
           });
         }));
       }).then(function () {
-        if (!menu.children.length) menu.textContent = '아직 백업이 없어요';
+        var card = document.createElement('div');
+        card.className = 'backupcard';
+        var title = document.createElement('strong');
+        title.textContent = menu.children.length ? '백업 기록' : '아직 백업이 없어요';
+        var close = document.createElement('button');
+        close.type = 'button'; close.className = 'boxbtn'; close.textContent = '닫기';
+        close.addEventListener('click', function () { menu.classList.add('hidden'); });
+        card.appendChild(title);
+        while (menu.firstChild) { menu.firstChild.className = 'boxbtn'; card.appendChild(menu.firstChild); }
+        card.appendChild(close);
+        menu.appendChild(card);
+        menu.onclick = function (e) { if (e.target === menu) menu.classList.add('hidden'); };
         menu.classList.remove('hidden');
       });
     }).catch(function () { say('백업 목록을 읽지 못했어요'); });
@@ -331,7 +347,7 @@
       insertSave(window.EJS_emulator.gameManager, rec.bytes);
       lastSum = null;
       capture(rec.bytes);
-    }).catch(function (e) { say('⚠ 세이브를 넣지 못했어요: ' + e.message); });
+    }).catch(function (e) { say('세이브를 넣지 못했어요: ' + e.message); });
   }
 
   function insertSave(gm, bytes) {
@@ -365,7 +381,7 @@
       if (best && (!rec || best !== rec.bytes)) { lastSum = null; capture(best); }
       setInterval(flushSave, 2000);
     }).catch(function (e) {
-      say('⚠ 리포트를 불러오지 못했어요. 리포트를 쓰지 말고 새로고침하세요 (' + (e && e.message) + ')');
+      say('리포트를 불러오지 못했어요. 리포트를 쓰지 말고 새로고침하세요 (' + (e && e.message) + ')');
     });
   }
 
@@ -447,6 +463,18 @@
     window.addEventListener('beforeunload', flushSave);
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
+    // 배속 중 화면에 뜨는 "Fast-Forward" 알림 끄기
+    var GM;
+    Object.defineProperty(window, 'EJS_GameManager', {
+      configurable: true,
+      get: function () { return GM; },
+      set: function (C) {
+        var cfg = C.prototype.getRetroArchCfg;
+        C.prototype.getRetroArchCfg = function () { return cfg.call(this) + 'notification_show_fast_forward = "false"\n'; };
+        GM = C;
+      }
+    });
+
     var sc = document.createElement('script');
     sc.src = window.EJS_pathtodata + 'loader.js';
     sc.onerror = function () {
@@ -471,34 +499,45 @@
     var box = document.createElement('div');
     box.style.cssText = 'margin:12px 0;display:flex;flex-direction:column;gap:8px';
     var pick = $('pick') || $('file').parentNode;
+    box.id = 'folderbox';
     pick.parentNode.insertBefore(box, pick.nextSibling);
-    var inp = document.createElement('input');
-    inp.type = 'file'; inp.multiple = true; inp.style.display = 'none';
     function btn(text, fn) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = text;
-      b.style.cssText = 'padding:12px;text-align:left';
+      b.className = 'boxbtn';
       b.addEventListener('click', fn); return b;
     }
-    function draw() {
-      dbOp('readonly', function (st) { return st.getAllKeys(); }).then(function (keys) {
-        box.textContent = '';
-        box.appendChild(inp);
-        box.appendChild(btn('＋ 게임 목록에 추가 (여러 개 선택 가능)', function () { inp.click(); }));
-        keys.filter(function (k) { return String(k).indexOf('rom:') === 0; }).forEach(function (k) {
-          box.appendChild(btn('▶ ' + String(k).slice(4), function () {
-            getKey(k).then(function (f) { if (f) start(f); });
+    var dir = null;
+    function note(t) { var p = document.createElement('p'); p.textContent = t; box.appendChild(p); }
+    function choose() {
+      window.showDirectoryPicker({ id: 'roms' }).then(function (h) {
+        dir = h; draw();
+        return dbOp('readwrite', function (st) { return st.put(h, 'dir'); });
+      }).catch(function (e) { if (e.name !== 'AbortError') note('폴더를 열지 못했어요: ' + e.message); });
+    }
+    async function draw() {
+      box.textContent = '';
+      box.appendChild(btn(dir ? '다른 폴더 선택' : '"포켓몬 롬 파일" 폴더 선택', choose));
+      if (!dir) return;
+      try {
+        if (await dir.queryPermission({ mode: 'read' }) !== 'granted') {
+          box.appendChild(btn('"' + dir.name + '" 게임 목록 보기 (접근 허용)', function () {
+            dir.requestPermission({ mode: 'read' }).then(draw);
+          }));
+          return;
+        }
+        var list = [];
+        for await (var h of dir.values()) if (h.kind === 'file' && /\.(gba|zip|7z)$/i.test(h.name)) list.push(h);
+        list.sort(function (x, y) { return x.name.localeCompare(y.name, 'ko'); });
+        if (!list.length) note('이 폴더에 게임 파일(.gba, .zip, .7z)이 없어요.');
+        list.forEach(function (h) {
+          box.appendChild(btn('' + h.name, function () {
+            h.getFile().then(function (f) { start(f); }).catch(function () { note('파일을 읽지 못했어요.'); });
           }));
         });
-      }).catch(function () {});
+      } catch (e) { note('폴더를 읽지 못했어요. 다시 선택해 주세요.'); }
     }
-    inp.addEventListener('change', function () {
-      var files = Array.prototype.filter.call(inp.files, function (f) { return /\.(gba|zip)$/i.test(f.name); });
-      Promise.all(files.map(function (f) {
-        return dbOp('readwrite', function (st) { return st.put(f, 'rom:' + f.name); });
-      })).then(function () { inp.value = ''; draw(); })
-        .catch(function () { alert('게임을 저장하지 못했어요. 저장 공간을 확인하세요.'); });
-    });
-    draw();
+    if (!window.showDirectoryPicker) { note('이 브라우저는 폴더 선택을 지원하지 않아요. 크롬을 업데이트해 주세요.'); return; }
+    getKey('dir').then(function (h) { dir = h || null; draw(); }).catch(draw);
   })();
 
   $('loadnow').addEventListener('click', openBackups);
@@ -506,6 +545,202 @@
     flushSave();
     autoSnapshot(0);
     Promise.all([lastPut, queue]).then(function () { setTimeout(function () { location.reload(); }, 500); });
+  });
+})();
+</script>
+<script>
+(function () {
+  // ---- 포켓몬 홈 (3세대 GBA 세이브 사이에서 포켓몬 옮기기) ----
+  var ORDER = ['GAEM','GAME','GEAM','GEMA','GMAE','GMEA','AGEM','AGME','AEGM','AEMG','AMGE','AMEG','EGAM','EGMA','EAGM','EAMG','EMGA','EMAG','MGAE','MGEA','MAGE','MAEG','MEGA','MEAG'];
+  var HOENN = [252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,290,291,292,276,277,285,286,327,278,279,283,284,320,321,300,301,352,343,344,299,324,302,339,340,370,341,342,349,350,318,319,328,329,330,296,297,309,310,322,323,363,364,365,331,332,361,362,337,338,298,325,326,311,312,303,307,308,333,334,360,355,356,315,287,288,289,316,317,357,293,294,295,366,367,368,359,353,354,336,335,369,304,305,306,351,313,314,345,346,347,348,280,281,282,371,372,373,374,375,376,377,378,379,382,383,384,380,381,385,386,358];
+  function view(b) { return new DataView(b.buffer, b.byteOffset, b.byteLength); }
+  function checksum(b, off, size) {
+    var v = view(b), s = 0;
+    for (var i = 0; i < size; i += 4) s = (s + v.getUint32(off + i, true)) >>> 0;
+    return ((s >>> 16) + (s & 0xFFFF)) & 0xFFFF;
+  }
+  function size(id) { return id === 13 ? 2000 : 3968; }
+  // 세이브에서 PC 박스 읽기
+  function readPC(bytes) {
+    if (bytes.length < 0x1C000) return null;
+    var v = view(bytes), best = null;
+    for (var slot = 0; slot < 2; slot++) {
+      var sec = {}, count = -1;
+      for (var i = 0; i < 14; i++) {
+        var o = (slot * 14 + i) * 4096;
+        if (v.getUint32(o + 0xFF8, true) !== 0x08012025) continue;
+        sec[v.getUint16(o + 0xFF4, true)] = o; count = v.getUint32(o + 0xFFC, true);
+      }
+      var ok = true;
+      for (var n = 0; n < 14; n++) if (sec[n] === undefined) ok = false;
+      if (ok && (!best || count > best.count)) best = { sec: sec, count: count };
+    }
+    if (!best) return null;
+    var pc = new Uint8Array(33744), at = 0;
+    for (var id = 5; id <= 13; id++) {
+      var off = best.sec[id];
+      if (checksum(bytes, off, size(id)) !== v.getUint16(off + 0xFF6, true)) return null;
+      pc.set(bytes.subarray(off, off + size(id)), at); at += size(id);
+    }
+    return { pc: pc, sec: best.sec };
+  }
+  function writePC(bytes, save) {
+    var out = bytes.slice(), v = view(out), at = 0;
+    for (var id = 5; id <= 13; id++) {
+      var off = save.sec[id];
+      out.set(save.pc.subarray(at, at + size(id)), off); at += size(id);
+      v.setUint16(off + 0xFF6, checksum(out, off, size(id)), true);
+    }
+    return out;
+  }
+  function slotOf(pc, i) { return pc.subarray(4 + i * 80, 4 + (i + 1) * 80); }
+  function empty(m) { return m.every(function (x) { return x === 0; }); }
+  function parse(m) {
+    var v = view(m), pid = v.getUint32(0, true), key = (pid ^ v.getUint32(4, true)) >>> 0;
+    var d = new Uint8Array(48), dv = view(d), s = 0;
+    for (var i = 0; i < 48; i += 4) dv.setUint32(i, (v.getUint32(32 + i, true) ^ key) >>> 0, true);
+    for (var j = 0; j < 48; j += 2) s = (s + dv.getUint16(j, true)) & 0xFFFF;
+    if (s !== v.getUint16(28, true) || (m[19] & 1)) return null;
+    var sp = dv.getUint16(ORDER[pid % 24].indexOf('G') * 12, true);
+    var dex = sp >= 1 && sp <= 251 ? sp : (sp >= 277 && sp <= 411 ? HOENN[sp - 277] : 0);
+    var nick = '';
+    for (var k = 8; k < 18 && m[k] !== 255; k++) {
+      var c = m[k];
+      nick += c >= 0xBB && c <= 0xD4 ? String.fromCharCode(c - 0xBB + 65) : c >= 0xD5 && c <= 0xEE ? String.fromCharCode(c - 0xD5 + 97) : '';
+    }
+    return { species: sp, dex: dex, egg: !!(m[19] & 4), nick: nick };
+  }
+
+  function db() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open('gba-rom-v1', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('roms'); };
+      r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+    });
+  }
+  function get(k) {
+    return db().then(function (d) { return new Promise(function (res, rej) {
+      var q = d.transaction('roms').objectStore('roms').get(k);
+      q.onsuccess = function () { d.close(); res(q.result); }; q.onerror = function () { d.close(); rej(q.error); };
+    }); });
+  }
+  function putAll(pairs) { // 한 번에 저장: 전부 성공하거나 전부 취소
+    return db().then(function (d) { return new Promise(function (res, rej) {
+      var tx = d.transaction('roms', 'readwrite');
+      pairs.forEach(function (p) { tx.objectStore('roms').put(p[1], p[0]); });
+      tx.oncomplete = function () { d.close(); res(); };
+      tx.onabort = tx.onerror = function () { d.close(); rej(tx.error); };
+    }); });
+  }
+  function hash(b) { var h = 2166136261; for (var i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619); return b.length + ':' + (h >>> 0); }
+  // 게임 파일 → 플레이어가 쓰는 세이브 이름
+  async function saveKey(handle) {
+    var f = await handle.getFile(), h = hash(new Uint8Array(await f.arrayBuffer()));
+    return 'sav:' + ((await get('id:' + h)) || f.name.replace(/\.[^.]+$/, ''));
+  }
+
+  var setup = document.getElementById('setup');
+  function el(tag, text, parent) {
+    var e = document.createElement(tag); if (text) e.textContent = text;
+    if (tag === 'button') { e.type = 'button'; e.className = 'boxbtn'; }
+    if (tag === 'select') e.style.cssText = 'padding:10px;width:100%;display:block';
+    if (parent) parent.appendChild(e); return e;
+  }
+  var open = el('button', '포켓몬 홈'), panel = el('div');
+  setup.insertBefore(open, document.getElementById('folderbox').nextSibling);
+  setup.insertBefore(panel, open.nextSibling);
+  open.addEventListener('click', async function () {
+    if (panel.firstChild) { panel.textContent = ''; return; }
+    var dir = await get('dir');
+    if (!dir) { el('p', '먼저 위에서 "포켓몬 롬 파일" 폴더를 선택해 주세요.', panel); return; }
+    if (await dir.requestPermission({ mode: 'read' }) !== 'granted') { el('p', '폴더 접근을 허용해 주세요.', panel); return; }
+    var games = [];
+    for await (var h of dir.values()) if (h.kind === 'file' && /\.(gba|zip|7z)$/i.test(h.name)) games.push(h);
+    games.sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); });
+    panel.textContent = '';
+    function picker(label) {
+      el('p', label, panel);
+      var s = el('select', '', panel);
+      el('option', '게임 선택', s).value = '';
+      games.forEach(function (g, i) { el('option', g.name, s).value = i; });
+      return s;
+    }
+    var from = picker('포켓몬을 보낼 게임'), to = picker('포켓몬을 받을 게임');
+    var msg = el('p', '', panel), list = el('div', '', panel), turn = 0;
+    msg.setAttribute('role', 'alert');
+    var undo = el('button', '마지막 이동 되돌리기', panel);
+    function say(t) { msg.textContent = t; }
+    function fail(e) { say('처리하지 못했어요: ' + (e && e.message)); }
+
+    async function load() {
+      var mine = ++turn; list.textContent = ''; say('');
+      if (from.value === '' || to.value === '') return;
+      var a = games[from.value], b = games[to.value];
+      var ka = await saveKey(a), kb = await saveKey(b), ra = await get(ka), rb = await get(kb);
+      if (mine !== turn) return;
+      if (ka === kb) return say('서로 다른 게임을 선택해 주세요.');
+      if (!ra) return say('세이브 데이터가 ' + a.name + ' 게임에 없습니다!');
+      if (!rb) return say('세이브 데이터가 ' + b.name + ' 게임에 없습니다!');
+      var sa = readPC(ra.bytes), sb = readPC(rb.bytes);
+      if (!sa || !sb) return say('지원하지 않는 세이브예요: ' + (sa ? b.name : a.name) + ' (3세대 기본 형식만 가능)');
+      var found = 0;
+      for (var i = 0; i < 420; i++) {
+        var raw = slotOf(sa.pc, i);
+        if (empty(raw)) continue;
+        var p = parse(raw); if (!p) continue;
+        found++; add(i, p);
+      }
+      say(found ? '보낼 포켓몬을 누르세요.' : a.name + '의 박스에 포켓몬이 없어요.');
+
+      function add(i, p) {
+        var btn = el('button', '', list), where = '박스 ' + (Math.floor(i / 30) + 1) + ' - ' + (i % 30 + 1) + '번';
+        var img = el('img', '', btn), label = el('span', '', btn);
+        var name = p.egg ? '알' : (p.nick || (p.dex ? 'No.' + p.dex : '알 수 없는 포켓몬'));
+        label.textContent = name + ' (' + where + ')';
+        img.width = 48; img.height = 48; img.alt = ''; img.loading = 'lazy'; img.style.verticalAlign = 'middle';
+        if (p.dex && !p.egg) {
+          img.src = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/' + p.dex + '.png';
+          fetch('https://pokeapi.co/api/v2/pokemon-species/' + p.dex + '/').then(function (r) { return r.json(); }).then(function (j) {
+            var ko = j.names.find(function (n) { return n.language.name === 'ko'; });
+            if (ko) { name = ko.name; label.textContent = name + ' (' + where + ')'; }
+          }).catch(function () {});
+        }
+        btn.addEventListener('click', function () { send(i, p, name).catch(fail); });
+      }
+      async function send(i, p, name) {
+        if (!p.dex) return say('포켓몬을 받을 게임에 해당 포켓몬이 존재하지 않습니다!');
+        var free = -1;
+        for (var j = 0; j < 420 && free < 0; j++) if (empty(slotOf(sb.pc, j))) free = j;
+        if (free < 0) return say('받을 게임의 박스에 빈 칸이 없어요.');
+        if (!confirm(name + '을(를) ' + a.name + '에서 ' + b.name + '(으)로 보낼까요?')) return;
+        list.textContent = '';
+        // 그 사이에 세이브가 바뀌었으면 중단
+        var na = await get(ka), nb = await get(kb);
+        if (hash(na.bytes) !== hash(ra.bytes) || hash(nb.bytes) !== hash(rb.bytes)) return say('세이브가 바뀌었어요. 게임을 다시 선택해 주세요.');
+        sb.pc.set(slotOf(sa.pc, i), 4 + free * 80);
+        slotOf(sa.pc, i).fill(0);
+        var newA = writePC(ra.bytes, sa), newB = writePC(rb.bytes, sb), now = Date.now();
+        await putAll([
+          ['home-undo', [{ key: ka, old: ra, after: hash(newA) }, { key: kb, old: rb, after: hash(newB) }]],
+          [ka, { bytes: newA, time: now, code: ra.code }],
+          [kb, { bytes: newB, time: now, code: rb.code }]
+        ]);
+        await load();
+        say(name + '을(를) 보냈어요! ' + b.name + ' 박스 ' + (Math.floor(free / 30) + 1) + '을 확인하세요.');
+      }
+    }
+    from.addEventListener('change', function () { load().catch(fail); });
+    to.addEventListener('change', function () { load().catch(fail); });
+    undo.addEventListener('click', async function () {
+      try {
+        var u = await get('home-undo');
+        if (!u) return say('되돌릴 이동이 없어요.');
+        for (var x of u) if (hash((await get(x.key)).bytes) !== x.after) return say('이동 후에 게임을 저장해서 되돌릴 수 없어요.');
+        if (!confirm('마지막 이동을 되돌릴까요?')) return;
+        await putAll([[u[0].key, u[0].old], [u[1].key, u[1].old], ['home-undo', null]]);
+        await load(); say('되돌렸어요.');
+      } catch (e) { fail(e); }
+    });
   });
 })();
 </script>
