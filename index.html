@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>GBA 플레이어</title>
 <style>
   :root { --bg:#111111; --shell:#1c1c1c; --panel:#000000; --card:#1c1c1c; --text:#eeeeee; --muted:#9a9a9a; --accent:#eeeeee; --line:#3a3a3a; color-scheme: dark; }
@@ -473,5 +475,6 @@
   });
 })();
 </script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}</script>
 </body>
 </html>
