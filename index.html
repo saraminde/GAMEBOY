@@ -278,6 +278,7 @@
     }).catch(function () { say('상황 자동저장에 실패했어요. 저장 공간을 확인하세요'); });
   }
   function autoSnapshot(gap) {
+      if (window.EJS_core !== 'gba') return; // NDS 상태 저장은 커서 끊김의 원인
     if (Date.now() - lastAuto < gap) return;
     lastAuto = Date.now();
     snapshot('auto', 5);
@@ -440,7 +441,13 @@
     window.EJS_player = '#game';
     var isNds = /\.nds$/i.test(file.name);
     window.EJS_core = isNds ? 'nds' : 'gba';
+    if (isNds) { // 아래 화면 터치
+      opts.desmume_pointer_mouse = 'enabled';
+      opts.desmume_pointer_type = 'touch';
+      opts.melonds_touch_mode = 'Touch';
+    }
     if (isNds && $('ndslite').checked) {
+      opts.vsync = 'disabled';
       window.EJS_core = 'desmume2015';
       opts.desmume_frameskip = '1';
       opts.desmume_internal_resolution = '256x192';
@@ -461,7 +468,7 @@
     window.EJS_onGameStart = function () {
       setTimeout(restore, 800);
       lastAuto = Date.now();
-      setInterval(function () { if (!document.hidden) autoSnapshot(60000); }, 5000);
+      setInterval(function () { if (!document.hidden) autoSnapshot(60000); }, 5000); // NDS는 아래 함수 안에서 건너뜀
     };
 
     document.addEventListener('visibilitychange', function () {
