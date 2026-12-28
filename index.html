@@ -91,6 +91,7 @@
 
   <details>
     <summary>렉 줄이기 설정</summary>
+    <label style="display:block;margin:8px 0"><input type="checkbox" id="ndslite" checked> NDS 가벼운 모드 (프레임 스킵 1). 켜고 끄면 NDS 세이브가 이어지지 않을 수 있어요</label>
     <div class="opts">
       <label>프레임 스킵
         <select id="frameskip">
@@ -138,7 +139,7 @@
   var setup = $('setup'), stage = $('stage'), pick = $('pick'), fileInput = $('file');
   var errorBox = $('error'), changeBtn = $('change'), hint = $('hint');
   var KEY = 'gba-perf-v1';
-  var ids = ['frameskip','idle','noshader','noblend','nofilter','skipbios','autopause'];
+  var ids = ['frameskip','idle','noshader','noblend','nofilter','skipbios','autopause','ndslite'];
 
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -439,6 +440,13 @@
     window.EJS_player = '#game';
     var isNds = /\.nds$/i.test(file.name);
     window.EJS_core = isNds ? 'nds' : 'gba';
+    if (isNds && $('ndslite').checked) {
+      window.EJS_core = 'desmume2015';
+      opts.desmume_frameskip = '1';
+      opts.desmume_internal_resolution = '256x192';
+      opts.desmume_advanced_timing = 'disabled';
+      opts.shader = 'disabled';
+    }
     stage.classList.toggle('gbamode', !isNds); // 정사각형 화면은 GBA만
     window.EJS_gameName = currentName;
     window.EJS_gameUrl = URL.createObjectURL(file);
