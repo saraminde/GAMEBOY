@@ -66,8 +66,8 @@
   .backupcard { width:100%; max-width:420px; max-height:80%; overflow-y:auto; background:var(--card); color:var(--text); border-radius:12px; padding:16px; }
   .loadmenu .backupcard button { background:var(--bg); color:var(--text); border:1px solid var(--line); padding:12px; margin:6px 0; }
   @media (orientation: portrait) {
-    #game .ejs_canvas_parent { width:100% !important; height:auto !important; aspect-ratio:1 / 1; max-height:100%; background:#000000; }
-    #game .ejs_canvas_parent canvas { width:100% !important; height:100% !important; object-fit:contain; object-position:center; }
+    #stage.gbamode #game .ejs_canvas_parent { width:100% !important; height:auto !important; aspect-ratio:1 / 1; max-height:100%; background:#000000; }
+    #stage.gbamode #game .ejs_canvas_parent canvas { width:100% !important; height:100% !important; object-fit:contain; object-position:center; }
   }
 </style>
 </head>
@@ -75,7 +75,7 @@
 
 <main class="setup" id="setup">
   <h1>GBA 플레이어</h1>
-  <p>직접 소유한 카트리지에서 추출한 .gba 파일을 선택하세요. 파일은 이 기기 안에서만 쓰이고 업로드되지 않습니다.</p>
+  <p>직접 소유한 카트리지에서 추출한 .gba 또는 .nds 파일을 선택하세요. 파일은 이 기기 안에서만 쓰이고 업로드되지 않습니다.</p>
 
   <div id="resume" class="hidden">
     <button class="play" id="playlast" type="button">플레이<small id="lastname"></small></button>
@@ -394,6 +394,7 @@
     return file.arrayBuffer().then(function (buf) {
       var b = new Uint8Array(buf), h = sum(b), code = '';
       if (/\.gba$/i.test(file.name)) code = String.fromCharCode.apply(null, b.subarray(0xA0, 0xB4));
+      if (/\.nds$/i.test(file.name)) code = String.fromCharCode.apply(null, b.subarray(0, 0x10));
       return dbOp('readonly', function (st) { return st.get('id:' + h); }).then(function (known) {
         if (known) return { name: known, code: code };
         return dbOp('readonly', function (st) { return st.get('sav:' + base); }).then(function (rec) {
@@ -406,8 +407,8 @@
 
   function start(file, fromStore) {
     errorBox.textContent = '';
-    if (!/\.(gba|zip|7z)$/i.test(file.name)) {
-      errorBox.textContent = '.gba 파일을 선택해 주세요. (선택한 파일: ' + file.name + ')';
+    if (!/\.(gba|nds|zip|7z)$/i.test(file.name)) {
+      errorBox.textContent = '.gba 또는 .nds 파일을 선택해 주세요. (선택한 파일: ' + file.name + ')';
       return;
     }
     if (starting) return;
@@ -436,7 +437,9 @@
     if (s.noshader) opts.shader = 'disabled';
 
     window.EJS_player = '#game';
-    window.EJS_core = 'gba';
+    var isNds = /\.nds$/i.test(file.name);
+    window.EJS_core = isNds ? 'nds' : 'gba';
+    stage.classList.toggle('gbamode', !isNds); // 정사각형 화면은 GBA만
     window.EJS_gameName = currentName;
     window.EJS_gameUrl = URL.createObjectURL(file);
     window.EJS_pathtodata = 'https://cdn.emulatorjs.org/4.2.3/data/';
@@ -526,7 +529,7 @@
     async function showList() {
       if (await dir.requestPermission({ mode: 'read' }) !== 'granted') { note('폴더 접근을 허용해 주세요.'); return; }
       var list = [];
-      for await (var h of dir.values()) if (h.kind === 'file' && /\.(gba|zip|7z)$/i.test(h.name)) list.push(h);
+      for await (var h of dir.values()) if (h.kind === 'file' && /\.(gba|nds|zip|7z)$/i.test(h.name)) list.push(h);
       list.sort(function (x, y) { return x.name.localeCompare(y.name, 'ko'); });
       var win = document.createElement('div'); win.className = 'loadmenu';
       var card = document.createElement('div'); card.className = 'backupcard';
