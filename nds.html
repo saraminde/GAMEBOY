@@ -59,18 +59,23 @@ function wasmReady(){ready=true;Module._setSampleRate(47860);$('msg').textConten
 <script>
 // 키 번호: 오른0 왼1 아래2 위3 SEL4 ST5 B6 A7 Y8 X9 L10 R11
 var base=1,speed=1,keys=0,touched=0,tx=0,ty=0,id=null,running=false,ac=null,when=0,flag=0,fb=[],aptr,last=0,acc=0;
+var held={}; // 십자키에서 시작한 손가락
 function input(e){
   if(e.target.closest('#menu,#toggle,#win'))return;
   e.preventDefault();keys=0;touched=0;speed=base;
   document.querySelectorAll('.b.on').forEach(function(b){b.classList.remove('on')});
   var r=$('bot').getBoundingClientRect();
+  Array.prototype.forEach.call(e.changedTouches,function(t){
+    if(e.type==='touchstart'){var h=t.target.closest('[data-d]');if(h)held[t.identifier]=h}
+    if(e.type==='touchend'||e.type==='touchcancel')delete held[t.identifier];
+  });
   Array.prototype.forEach.call(e.touches,function(t){
     var el=document.elementFromPoint(t.clientX,t.clientY);
     if(el&&el.classList.contains('b'))el.classList.add('on');
     if(el&&el.dataset.s)speed=el.dataset.s==='f'?4:0.5;
-    var pad=el&&el.closest('[data-d]');
-    if(pad){var q=pad.getBoundingClientRect(),x=t.clientX-q.left-q.width/2,y=t.clientY-q.top-q.height/2;
-      if(x>18)keys|=1;if(x<-18)keys|=2;if(y>18)keys|=4;if(y<-18)keys|=8}
+    var pad=held[t.identifier]; // 손가락이 십자키 밖으로 나가도 가까운 방향으로 인식
+    if(pad){var q=pad.getBoundingClientRect(),x=t.clientX-q.left-q.width/2,y=t.clientY-q.top-q.height/2,ax=Math.abs(x),ay=Math.abs(y);
+      if(Math.max(ax,ay)>12){if(ax>ay*.5)keys|=x>0?1:2;if(ay>ax*.5)keys|=y>0?4:8}}
     else if(el&&el.dataset.k)keys|=1<<el.dataset.k;
     else if(el===$('bot')){touched=1;tx=Math.max(0,Math.min(255,(t.clientX-r.left)/r.width*256));ty=Math.max(0,Math.min(191,(t.clientY-r.top)/r.height*192))}
   });
