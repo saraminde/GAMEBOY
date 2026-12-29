@@ -31,6 +31,7 @@ canvas{display:block;margin:0 auto;width:100%;aspect-ratio:4/3;image-rendering:p
 <label>속도 <select id="spd"><option value="0.5">0.5배</option><option value="1" selected>1배 (기본)</option><option value="2">2배</option><option value="3">3배</option><option value="4">4배</option></select></label>
 <label>게임 파일 불러오기 (.nds)<input type="file" id="rom"></label>
 <label>세이브 파일 불러오기<input type="file" id="imp"></label>
+<button id="old">예전 세이브 찾기</button>
 <button id="bak">백업</button>
 <div id="list"></div>
 <button id="quit">나가기</button>
@@ -94,6 +95,21 @@ $('bak').onclick=async function(){
   item('지금 세이브 파일로 내보내기',exportSave);
   l.forEach(function(x){item(new Date(x.time).toLocaleString('ko-KR')+' 백업',function(){restore(x.bytes)})});
   if(u)item('바꾸기 전 세이브',function(){restore(u)});
+};
+// 예전 화면이 브라우저에 남긴 세이브를 모두 찾음 (읽기만 함)
+function readAll(name,store){return new Promise(function(res){var o=indexedDB.open(name),out=[];o.onerror=function(){res(out)};
+  o.onsuccess=function(){var d=o.result;if(!d.objectStoreNames.contains(store)){d.close();return res(out)}
+    var t=d.transaction(store);t.objectStore(store).openCursor().onsuccess=function(e){var c=e.target.result;if(c){out.push([String(c.key),c.value]);c.continue()}};
+    t.oncomplete=function(){d.close();res(out)}}})}
+function trim(b){return String.fromCharCode.apply(null,b.subarray(b.length-16))==='|-DESMUME SAVE-|'?b.slice(0,b.length-122):b}
+$('old').onclick=async function(){
+  var box=$('list');box.textContent='';
+  if(!running){item('게임을 먼저 켠 뒤 눌러 주세요',function(){});return}
+  var found=[];
+  (await readAll('/data/saves','FILE_DATA')).forEach(function(r){var c=r[1]&&r[1].contents;if(c&&c.length>=512&&/\.(sav|dsv|srm)$/i.test(r[0]))found.push([r[0].split('/').pop(),c,r[1].timestamp])});
+  (await readAll('gba-rom-v1','roms')).forEach(function(r){if(r[0].indexOf('sav:')===0&&r[1]&&r[1].bytes)found.push([r[0].slice(4),r[1].bytes,r[1].time])});
+  if(!found.length)item('남아 있는 예전 세이브가 없어요',function(){});
+  found.forEach(function(f){item(f[0]+' ('+Math.round(f[1].length/1024)+'KB, '+new Date(f[2]).toLocaleString('ko-KR')+')',function(){restore(trim(new Uint8Array(f[1])))})});
 };
 $('open').onclick=function(){keys=0;touched=0;$('list').textContent='';$('win').classList.remove('off')};
 $('close').onclick=function(){$('win').classList.add('off')};
