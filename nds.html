@@ -55,7 +55,7 @@ canvas{display:block;margin:0 auto;width:100%;aspect-ratio:4/3;image-rendering:p
 <div id="bwin" class="off"><div class="card"><strong>백업 기록</strong><div id="list"></div><button id="bclose">닫기</button></div></div>
 <div id="win" class="off"><div class="card">
 <header><strong>설정</strong><button id="close" aria-label="닫기">✕</button></header>
-<h4>게임 속도</h4><div class="seg" id="spd"><button data-v="0.5">0.5×</button><button data-v="1" class="sel">1×</button><button data-v="2">2×</button><button data-v="3">3×</button><button data-v="4">4×</button></div>
+<h4>게임 속도</h4><div class="seg" id="spd"><button data-v="0.5">0.5×</button><button data-v="1" class="sel">1×</button><button data-v="1.5">1.5×</button><button data-v="2">2×</button><button data-v="3">3×</button><button data-v="4">4×</button></div>
 <h4>성능 · 화면 · 소리</h4><div class="group">
 <label class="row"><span>화면 절약<small>한 장 걸러 그려요 (프레임 스킵 1)</small></span><input type="checkbox" id="o_skip"></label>
 <label class="row"><span>소리<small>끄면 조금 가벼워져요</small></span><input type="checkbox" id="o_snd" checked></label>
@@ -219,14 +219,15 @@ function sound(){
   var src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);
   when=Math.max(when,ac.currentTime+0.02);src.start(when);when+=buf.duration;
 }
-// 60프레임 기준. 밀리면 화면은 최대 1장만 건너뜀
+// 프레임 제한 없음: 화면이 새로 고쳐질 때마다 진행 (1×면 한 번에 1프레임)
 function loop(t){
   requestAnimationFrame(loop);
-  if(!$('win').classList.contains('off')||!$('bwin').classList.contains('off')){last=t;return}
-  acc=Math.min(acc+(last?t-last:16.7)*speed,34*Math.max(speed,1));last=t;
-  var n=Math.floor((acc+2)/16.7);if(n<1)return;n=Math.min(n,speed>1?8:2);acc=Math.max(0,acc-n*16.7);
-  for(var i=0;i<n;i++){Module._runFrame(i===n-1&&!(opt.o_skip&&(count&1))?1:0,keys,touched,tx,ty);if(speed===1)sound()}
-  if(opt.o_skip&&(count++&1))return;
+  if(!$('win').classList.contains('off')||!$('bwin').classList.contains('off'))return;
+  acc+=speed;var n=Math.floor(acc);acc-=n;if(n<1)return;
+  for(var i=0;i<n;i++){
+    Module._runFrame(i===n-1&&!(opt.o_skip&&(count&1))?1:0,keys,touched,tx,ty);
+    if(speed===1)sound();
+  }
   draw();
 }
 function fold(f){$('menu').classList.toggle('off',f);$('toggle').textContent=f?'▼ 메뉴 내리기':'▲ 메뉴 올리기'}
