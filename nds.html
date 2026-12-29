@@ -19,8 +19,23 @@ canvas{display:block;margin:0 auto;width:min(100vw,calc((100vh - 260px)*2/3));as
 .b{color:#ccc;font-family:sans-serif;transition:background .2s}.b.on{background:#000000ad}
 #toggle{display:block;width:100%;background:#111;color:#999;border:0;border-bottom:1px solid #333;padding:5px 10px;font:inherit;font-size:12px}
 .off{display:none!important}
+#open{font-size:20px}
+#win{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+.card{width:100%;max-width:360px;max-height:90%;overflow-y:auto;background:#1c1c1c;border-radius:12px;padding:16px;touch-action:pan-y}
+.card label,.card button,.card a{display:block;width:100%;box-sizing:border-box;margin:8px 0 0;background:#2a2a2a;color:#eee;border:1px solid #444;border-radius:10px;padding:12px;font:inherit;text-align:left}
+.card input{display:none}.card select{float:right;font:inherit}
 </style></head><body>
-<div id="menu"><label>.nds 선택<input type="file" id="rom"></label><label>세이브 불러오기<input type="file" id="imp"></label><button id="exp">세이브 내보내기</button><a href="./">GBA로</a><span id="msg">엔진 준비 중</span></div>
+<div id="menu"><button type="button" id="open" aria-label="설정 창">☰</button><span id="msg">엔진 준비 중</span></div>
+<div id="win" class="off"><div class="card">
+<strong>설정</strong>
+<label>속도 <select id="spd"><option value="0.5">0.5배</option><option value="1" selected>1배 (기본)</option><option value="2">2배</option><option value="3">3배</option><option value="4">4배</option></select></label>
+<label>게임 파일 불러오기 (.nds)<input type="file" id="rom"></label>
+<label>세이브 파일 불러오기<input type="file" id="imp"></label>
+<button id="bak">백업</button>
+<div id="list"></div>
+<button id="quit">나가기</button>
+<button id="close">닫기</button>
+</div></div>
 <button type="button" id="toggle">▲ 메뉴 올리기</button>
 <canvas id="top" width="256" height="192"></canvas><canvas id="bot" width="256" height="192"></canvas>
 <div id="pad">
@@ -42,10 +57,10 @@ function wasmReady(){ready=true;Module._setSampleRate(47860);$('msg').textConten
 <script src="nds-core.js"></script>
 <script>
 // 키 번호: 오른0 왼1 아래2 위3 SEL4 ST5 B6 A7 Y8 X9 L10 R11
-var speed=1,keys=0,touched=0,tx=0,ty=0,id=null,running=false,ac=null,when=0,flag=0,fb=[],aptr,last=0,acc=0;
+var base=1,speed=1,keys=0,touched=0,tx=0,ty=0,id=null,running=false,ac=null,when=0,flag=0,fb=[],aptr,last=0,acc=0;
 function input(e){
-  if(e.target.closest('#menu,#toggle'))return;
-  e.preventDefault();keys=0;touched=0;speed=1;
+  if(e.target.closest('#menu,#toggle,#win'))return;
+  e.preventDefault();keys=0;touched=0;speed=base;
   document.querySelectorAll('.b.on').forEach(function(b){b.classList.remove('on')});
   var r=$('bot').getBoundingClientRect();
   Array.prototype.forEach.call(e.touches,function(t){
@@ -64,11 +79,33 @@ function input(e){
 function db(mode,fn){return new Promise(function(res,rej){var o=indexedDB.open('nds-sav',1);o.onupgradeneeded=function(){o.result.createObjectStore('s')};o.onerror=function(){rej(o.error)};
   o.onsuccess=function(){var tx=o.result.transaction('s',mode),q=fn(tx.objectStore('s'));tx.oncomplete=function(){o.result.close();res(q.result)};tx.onerror=function(){rej(tx.error)}}})}
 function gameId(){return localStorage.getItem('nds-last')}
-function saveNow(){var n=Module._savGetSize();if(!running||n<=0)return;var p=Module._savGetPointer(0);
-  db('readwrite',function(s){return s.put(Module.HEAPU8.slice(p,p+n),gameId())}).then(function(){$('msg').textContent='세이브 보관 완료'},function(){$('msg').textContent='세이브 보관 실패'})}
-$('rom').onchange=async function(){
-  var f=this.files[0];if(!f||!ready)return;
-  if(running){location.reload();return}
+function saveNow(){var n=Module._savGetSize();if(!running||n<=0)return Promise.resolve();var p=Module._savGetPointer(0),b=Module.HEAPU8.slice(p,p+n),id=gameId();
+  return db('readwrite',function(s){return s.put(b,id)}).then(function(){$('msg').textContent='세이브 보관 완료';return backup(id,b)}).catch(function(){$('msg').textContent='세이브 보관 실패'})}
+async function backup(id,b){var l=await db('readonly',function(s){return s.get('bak:'+id)})||[];
+  if(l[0]&&Date.now()-l[0].time<60000)return;l.unshift({time:Date.now(),bytes:b});await db('readwrite',function(s){return s.put(l.slice(0,5),'bak:'+id)})}
+async function restore(b){if(!confirm('이 세이브로 바꿀까요? 게임이 다시 시작돼요.'))return;
+  var id=gameId(),cur=await db('readonly',function(s){return s.get(id)});running=false;
+  if(cur)await db('readwrite',function(s){return s.put(cur,'undo:'+id)});
+  await db('readwrite',function(s){return s.put(b,id)});location.reload()}
+function item(text,fn){var b=document.createElement('button');b.textContent=text;b.onclick=fn;$('list').appendChild(b)}
+$('bak').onclick=async function(){
+  var box=$('list');if(box.firstChild){box.textContent='';return}
+  var id=gameId(),l=id&&await db('readonly',function(s){return s.get('bak:'+id)})||[],u=id&&await db('readonly',function(s){return s.get('undo:'+id)});
+  item('지금 세이브 파일로 내보내기',exportSave);
+  l.forEach(function(x){item(new Date(x.time).toLocaleString('ko-KR')+' 백업',function(){restore(x.bytes)})});
+  if(u)item('바꾸기 전 세이브',function(){restore(u)});
+};
+$('open').onclick=function(){keys=0;touched=0;$('list').textContent='';$('win').classList.remove('off')};
+$('close').onclick=function(){$('win').classList.add('off')};
+$('spd').onchange=function(){base=speed=+this.value};
+$('quit').onclick=function(){saveNow().then(function(){location.href='./'})};
+$('rom').onchange=function(){load(this.files[0])};
+// GBA 화면의 플레이 버튼에서 넘어온 경우 바로 실행
+if(location.hash==='#play')var wait=setInterval(function(){if(!ready)return;clearInterval(wait);db('readonly',function(s){return s.get('_pending')}).then(load)},100);
+async function load(f){
+  if(!f||!ready)return;
+  if(running){db('readwrite',function(s){return s.put(f,'_pending')}).then(function(){location.hash='play';location.reload()});return}
+  $('win').classList.add('off');
   if(!/\.nds$/i.test(f.name)){$('msg').textContent='압축을 푼 .nds 파일을 골라 주세요';return}
   ac=new AudioContext();$('msg').textContent='불러오는 중';
   var b=new Uint8Array(await f.arrayBuffer());
@@ -80,7 +117,7 @@ $('rom').onchange=async function(){
   if(Module._loadROM(b.length)!==1){$('msg').textContent='실행할 수 없는 파일이에요';return}
   var a=Module._getSymbol(4);
   for(var i=0;i<2;i++)fb[i]=new ImageData(new Uint8ClampedArray(Module.HEAPU8.buffer,a+196608*i,196608),256,192);
-  aptr=Module._getSymbol(6);running=true;$('msg').textContent='실행 중';fold(true);
+  aptr=Module._getSymbol(6);running=true;$('msg').textContent='실행 중';
   setInterval(function(){var c=Module._savUpdateChangeFlag();if(!c&&flag)saveNow();flag=c},1000);
   requestAnimationFrame(loop);
 };
@@ -95,6 +132,7 @@ function sound(){
 // 60프레임 기준. 밀리면 화면은 최대 1장만 건너뜀
 function loop(t){
   requestAnimationFrame(loop);
+  if(!$('win').classList.contains('off')){last=t;return}
   acc=Math.min(acc+(last?t-last:16.7)*speed,34*Math.max(speed,1));last=t;
   var n=Math.floor((acc+2)/16.7);if(n<1)return;n=Math.min(n,speed>1?8:2);acc=Math.max(0,acc-n*16.7);
   for(var i=0;i<n;i++){Module._runFrame(i===n-1?1:0,keys,touched,tx,ty);if(speed===1)sound()}
@@ -107,12 +145,11 @@ $('imp').onchange=async function(){
   if(!gameId()){$('msg').textContent='게임을 한 번 켠 뒤 불러오세요';return}
   var b=new Uint8Array(await f.arrayBuffer());
   if(String.fromCharCode.apply(null,b.subarray(b.length-16))==='|-DESMUME SAVE-|')b=b.slice(0,b.length-122);
-  if(!confirm('마지막으로 켠 게임의 세이브를 이 파일로 바꿀까요?'))return;
-  running=false;await db('readwrite',function(s){return s.put(b,gameId())});location.reload();
+  restore(b);
 };
-$('exp').onclick=async function(){
+async function exportSave(){
   var s=gameId()&&await db('readonly',function(o){return o.get(gameId())});
   if(!s){$('msg').textContent='보관된 세이브가 없어요';return}
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s]));a.download=gameId().slice(0,12).trim()+'.sav';a.click();
-};
+}
 </script></body></html>

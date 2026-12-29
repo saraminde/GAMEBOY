@@ -88,11 +88,8 @@
     <input type="file" id="file" aria-label="ROM 파일 선택">
   </div>
   <div id="error" role="alert"></div>
-
-  <a class="boxbtn" href="nds.html" style="text-decoration:none">NDS 전용 플레이어 (가벼움)</a>
   <details>
     <summary>렉 줄이기 설정</summary>
-    <label style="display:block;margin:8px 0"><input type="checkbox" id="ndslite" checked> NDS 가벼운 모드 (프레임 스킵 1). 켜고 끄면 NDS 세이브가 이어지지 않을 수 있어요</label>
     <div class="opts">
       <label>프레임 스킵
         <select id="frameskip">
@@ -140,7 +137,7 @@
   var setup = $('setup'), stage = $('stage'), pick = $('pick'), fileInput = $('file');
   var errorBox = $('error'), changeBtn = $('change'), hint = $('hint');
   var KEY = 'gba-perf-v1';
-  var ids = ['frameskip','idle','noshader','noblend','nofilter','skipbios','autopause','ndslite'];
+  var ids = ['frameskip','idle','noshader','noblend','nofilter','skipbios','autopause'];
 
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -408,6 +405,28 @@
     }).catch(function () { return { name: base, code: '' }; });
   }
 
+  // NDS는 전용 플레이어(nds.html)로 넘김. 전에 보관한 세이브도 함께 옮김
+  function toNds(file, fromStore) {
+    Promise.all([file.slice(0, 16).arrayBuffer(), getKey('sav:' + currentName), Promise.resolve(fromStore ? null : saveRom(file))]).then(function (r) {
+      var id = String.fromCharCode.apply(null, new Uint8Array(r[0])), old = r[1] && r[1].bytes;
+      if (old && String.fromCharCode.apply(null, old.subarray(old.length - 16)) === '|-DESMUME SAVE-|') old = old.slice(0, old.length - 122);
+      return new Promise(function (res, rej) {
+        var o = indexedDB.open('nds-sav', 1);
+        o.onupgradeneeded = function () { o.result.createObjectStore('s'); };
+        o.onerror = function () { rej(o.error); };
+        o.onsuccess = function () {
+          var tx = o.result.transaction('s', 'readwrite'), st = tx.objectStore('s');
+          st.put(file, '_pending');
+          var q = st.get(id);
+          q.onsuccess = function () { if (!q.result && old) st.put(old, id); }; // 이미 있는 세이브는 덮어쓰지 않음
+          tx.oncomplete = function () { o.result.close(); res(); };
+          tx.onabort = function () { rej(tx.error); };
+        };
+      });
+    }).then(function () { starting = false; location.href = 'nds.html#play'; })
+      .catch(function () { starting = false; errorBox.textContent = 'NDS 플레이어로 넘기지 못했어요. 저장 공간을 확인해 주세요.'; });
+  }
+
   function start(file, fromStore) {
     errorBox.textContent = '';
     if (!/\.(gba|nds|zip|7z)$/i.test(file.name)) {
@@ -418,6 +437,7 @@
     starting = true;
     identify(file, file.name.replace(/\.[^.]+$/, '')).then(function (id) {
       currentName = id.name; currentCode = id.code;
+      if (/\.nds$/i.test(file.name)) { toNds(file, fromStore); return; }
       boot(file, fromStore);
     });
   }
