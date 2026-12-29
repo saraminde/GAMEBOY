@@ -3,7 +3,7 @@
 <title>NDS 플레이어</title>
 <style>
 html,body{margin:0;background:#000;color:#eee;font:14px sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas{display:block;margin:0 auto;width:min(100vw,calc((100vh - 260px)*2/3));aspect-ratio:4/3;image-rendering:pixelated}
+canvas{display:block;margin:0 auto;width:100%;aspect-ratio:4/3;image-rendering:pixelated}
 #menu{padding:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 #menu label,#menu button,#menu a{background:#222;color:#eee;border:1px solid #444;border-radius:10px;padding:10px;font:inherit;text-decoration:none}
 #menu input{display:none}
@@ -101,12 +101,13 @@ $('spd').onchange=function(){base=speed=+this.value};
 $('quit').onclick=function(){saveNow().then(function(){location.href='./'})};
 $('rom').onchange=function(){load(this.files[0])};
 // GBA 화면의 플레이 버튼에서 넘어온 경우 바로 실행
-if(location.hash==='#play')var wait=setInterval(function(){if(!ready)return;clearInterval(wait);db('readonly',function(s){return s.get('_pending')}).then(load)},100);
-async function load(f){
+var wait=setInterval(function(){if(!ready)return;clearInterval(wait);db('readonly',function(s){return s.get('_pending')}).then(function(f){return load(f,true)})},100);
+async function load(f,saved){
   if(!f||!ready)return;
   if(running){db('readwrite',function(s){return s.put(f,'_pending')}).then(function(){location.hash='play';location.reload()});return}
   $('win').classList.add('off');
   if(!/\.nds$/i.test(f.name)){$('msg').textContent='압축을 푼 .nds 파일을 골라 주세요';return}
+  if(!saved)remember(f); // 다음에 플레이를 누르면 다시 고르지 않게
   ac=new AudioContext();$('msg').textContent='불러오는 중';
   var b=new Uint8Array(await f.arrayBuffer());
   localStorage.setItem('nds-last',String.fromCharCode.apply(null,b.subarray(0,16)));
@@ -121,6 +122,11 @@ async function load(f){
   setInterval(function(){var c=Module._savUpdateChangeFlag();if(!c&&flag)saveNow();flag=c},1000);
   requestAnimationFrame(loop);
 };
+function remember(f){
+  db('readwrite',function(s){return s.put(f,'_pending')}).catch(function(){$('msg').textContent='게임을 기억하지 못했어요. 저장 공간을 확인해 주세요'});
+  var o=indexedDB.open('gba-rom-v1',1);o.onupgradeneeded=function(){o.result.createObjectStore('roms')};
+  o.onsuccess=function(){var t=o.result.transaction('roms','readwrite');t.objectStore('roms').put({name:f.name,blob:f},'last');t.oncomplete=function(){o.result.close()}};
+}
 function sound(){
   var n=Module._fillAudioBuffer(4096);if(!n||!ac)return;
   if(when>ac.currentTime+0.15)return;
