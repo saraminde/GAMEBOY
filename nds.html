@@ -61,6 +61,7 @@ canvas{display:block;margin:0 auto;width:100%;aspect-ratio:4/3;image-rendering:p
 <label class="row"><span>화면 절약<small>한 장 걸러 그려요 (프레임 스킵 1)</small></span><input type="checkbox" id="o_skip"></label>
 <label class="row"><span>소리<small>끄면 조금 가벼워져요</small></span><input type="checkbox" id="o_snd" checked></label>
 <label class="row"><span>쉐이더<small>화면 효과</small></span><select id="o_fx"><option value="">없음</option></select></label>
+<label class="row"><span>원래 속도 유지<small>밀리면 화면을 최대 1장 건너뜀</small></span><input type="checkbox" id="o_sync"></label>
 <label class="row"><span>프레임 표시<small>왼쪽 위에 FPS</small></span><input type="checkbox" id="o_fps"></label>
 <label class="row"><span>선명한 픽셀</span><input type="checkbox" id="o_px" checked></label>
 <label class="row"><span>버튼 진하기</span><input type="range" id="o_op" min="30" max="100" value="100"></label>
@@ -71,7 +72,7 @@ canvas{display:block;margin:0 auto;width:100%;aspect-ratio:4/3;image-rendering:p
 </div>
 </div></div>
 <button type="button" id="toggle">▲ 메뉴 올리기</button>
-<div style="position:relative;height:0;z-index:5"><span id="fps" class="off">FPS --</span><button type="button" id="open" aria-label="설정 창"><svg viewBox="0 0 448 512" width="24" height="24" fill="currentColor"><path d="M0 96C0 78.33 14.33 64 32 64H416C433.7 64 448 78.33 448 96C448 113.7 433.7 128 416 128H32C14.33 128 0 113.7 0 96zM0 256C0 238.3 14.33 224 32 224H416C433.7 224 448 238.3 448 256C448 273.7 433.7 288 416 288H32C14.33 288 0 273.7 0 256zM416 448H32C14.33 448 0 433.7 0 416C0 398.3 14.33 384 32 384H416C433.7 384 448 398.3 448 416C448 433.7 433.7 448 416 448z"/></svg></button></div>
+<div style="position:relative;height:0;z-index:5"><span id="fps" class="off">화면 -- · 게임 --</span><button type="button" id="open" aria-label="설정 창"><svg viewBox="0 0 448 512" width="24" height="24" fill="currentColor"><path d="M0 96C0 78.33 14.33 64 32 64H416C433.7 64 448 78.33 448 96C448 113.7 433.7 128 416 128H32C14.33 128 0 113.7 0 96zM0 256C0 238.3 14.33 224 32 224H416C433.7 224 448 238.3 448 256C448 273.7 433.7 288 416 288H32C14.33 288 0 273.7 0 256zM416 448H32C14.33 448 0 433.7 0 416C0 398.3 14.33 384 32 384H416C433.7 384 448 398.3 448 416C448 433.7 433.7 448 416 448z"/></svg></button></div>
 <div id="scr"><canvas id="top" width="256" height="192"></canvas><canvas id="bot" width="256" height="192"></canvas></div>
 <div id="pad">
 <div class="z" style="left:10px"><div class="d" data-d="1"><i></i><i></i><b style="left:54.5px;top:0;border-bottom-color:#333"></b><b style="left:54.5px;bottom:0;border-top-color:#333"></b><b style="left:0;top:54.5px;border-right-color:#333"></b><b style="right:0;top:54.5px;border-left-color:#333"></b></div>
@@ -143,6 +144,8 @@ $('open').onclick=function(){keys=0;touched=0;$('win').classList.remove('off')};
 $('close').onclick=function(){$('win').classList.add('off')};
 $('spd').onclick=function(e){var v=e.target.dataset.v;if(!v)return;base=speed=+v;
   this.querySelectorAll('button').forEach(function(b){b.classList.toggle('sel',b===e.target)})};
+// 효과 없이 GPU로만 그리기 (확대는 화면에 맡김)
+SHADERS['WebGL 빠른 그리기']='#if defined(VERTEX)\nattribute vec4 VertexCoord,TexCoord;uniform mat4 MVPMatrix;varying vec2 v;void main(){gl_Position=MVPMatrix*VertexCoord;v=TexCoord.xy;}\n#else\nprecision mediump float;uniform sampler2D Texture;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(Texture,v).rgb,1.0);}\n#endif';
 Object.keys(SHADERS).forEach(function(n){var o=document.createElement('option');o.value=o.textContent=n==='sabr'?'sabr':n;$('o_fx').appendChild(o)});
 // 원래 에뮬의 RetroArch GLSL 쉐이더를 WebGL로 실행
 var gls=null,fxName='',frame=0;
@@ -167,19 +170,19 @@ function free(){(gls||[]).forEach(function(x){var e=x&&x.g.getExtension('WEBGL_l
 function shade(name){
   if(name===fxName)return;fxName=name;free();ctx=null;gls=null;
   var dpr=Math.min(window.devicePixelRatio||1,2),w=Math.round(Math.min(innerWidth*dpr,1024)),code=SHADERS[name];
-  try{gls=['top','bot'].map(function(id){var c=fresh(id,code?w:256,code?w*3/4:192);return code?build(c,code):null});if(!code)gls=null;$('msg').textContent=running?'실행 중':$('msg').textContent}
+  try{gls=['top','bot'].map(function(id){var big=code&&name!=='WebGL 빠른 그리기',c=fresh(id,big?w:256,big?w*3/4:192);return code?build(c,code):null});if(!code)gls=null;$('msg').textContent=running?'실행 중':$('msg').textContent}
   catch(e){gls=null;fresh('top',256,192);fresh('bot',256,192);$('msg').textContent='이 폰에서는 이 쉐이더를 쓸 수 없어요';console.error(e)}
   $('top').style.imageRendering=$('bot').style.imageRendering=opt.o_px?'pixelated':'auto';draw();
 }
-var shown=0,since=0;
-function meter(){var t=performance.now();shown++;if(t-since>=1000){$('fps').textContent='FPS '+Math.round(shown*1000/(t-since));shown=0;since=t}}
+var shown=0,since=0,ran=0;
+function meter(){var t=performance.now();shown++;if(t-since>=1000){var k=1000/(t-since);$('fps').textContent='화면 '+Math.round(shown*k)+' · 게임 '+Math.round(ran*k);shown=0;ran=0;since=t}}
 function draw(){
   if(!fb[0])return;frame++;
   if(gls){gls.forEach(function(x,i){var g=x.g;g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,192,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(fb[i].data.buffer,fb[i].data.byteOffset,196608));g.uniform1i(x.count,frame);g.drawArrays(g.TRIANGLE_STRIP,0,4)});return}
   if(!ctx)ctx=['top','bot'].map(function(i){return $(i).getContext('2d',{alpha:false,desynchronized:true})});
   ctx[0].putImageData(fb[0],0,0);ctx[1].putImageData(fb[1],0,0);
 }
-var opt={o_fps:false,o_mop:50,o_fx:'',o_skip:false,o_snd:true,o_px:true,o_op:100};
+var opt={o_sync:false,o_fps:false,o_mop:50,o_fx:'',o_skip:false,o_snd:true,o_px:true,o_op:100};
 try{Object.assign(opt,JSON.parse(localStorage.getItem('nds-opt'))||{})}catch(e){}
 function apply(){$('fps').classList.toggle('off',!opt.o_fps);$('open').style.opacity=opt.o_mop/100;shade(opt.o_fx);document.querySelectorAll('canvas').forEach(function(c){c.style.imageRendering=opt.o_px?'pixelated':'auto'});$('pad').style.opacity=opt.o_op/100;
   try{localStorage.setItem('nds-opt',JSON.stringify(opt))}catch(e){}}
@@ -217,17 +220,21 @@ function remember(f){
 var ctx,count=0;
 function sound(){
   var n=Module._fillAudioBuffer(4096);if(!n||!ac||!opt.o_snd)return;
-  if(when>ac.currentTime+0.15)return;
+  if(when>ac.currentTime+0.25)return;
   var s=new Int16Array(Module.HEAPU8.buffer,aptr,n*2),buf=ac.createBuffer(2,n,47860);
   for(var c=0;c<2;c++){var d=buf.getChannelData(c);for(var i=0;i<n;i++)d[i]=s[i*2+c]/32768}
   var src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);
-  when=Math.max(when,ac.currentTime+0.02);src.start(when);when+=buf.duration;
+  if(when<ac.currentTime)when=ac.currentTime+0.1; // 끊긴 뒤에는 여유분을 다시 쌓음
+  src.start(when);when+=buf.duration;
 }
 // 프레임 제한 없음: 화면이 새로 고쳐질 때마다 진행 (1×면 한 번에 1프레임)
 function loop(t){
   requestAnimationFrame(loop);
   if(!$('win').classList.contains('off')||!$('bwin').classList.contains('off'))return;
-  acc+=speed;var n=Math.floor(acc);acc-=n;if(n<1)return;
+  var n,dt=last?Math.min(t-last,50):16.7;last=t;
+  if(opt.o_sync){acc=Math.min(acc+dt*speed*.06,speed*2);n=Math.floor(acc+.1);n=Math.min(n,Math.ceil(speed)*2)} // 초당 60×배속 프레임
+  else{acc+=speed;n=Math.floor(acc)}
+  acc-=n;if(n<1)return;ran+=n;
   if(!(opt.o_skip&&(count&1)))meter(); // 실제로 그린 화면 수
   for(var i=0;i<n;i++){
     Module._runFrame(i===n-1&&!(opt.o_skip&&(count&1))?1:0,keys,touched,tx,ty);
