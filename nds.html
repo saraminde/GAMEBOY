@@ -1,0 +1,118 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>NDS 플레이어</title>
+<style>
+html,body{margin:0;background:#000;color:#eee;font:14px sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;margin:0 auto;width:min(100vw,calc((100vh - 260px)*2/3));aspect-ratio:4/3;image-rendering:pixelated}
+#menu{padding:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#menu label,#menu button,#menu a{background:#222;color:#eee;border:1px solid #444;border-radius:10px;padding:10px;font:inherit;text-decoration:none}
+#menu input{display:none}
+#pad{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);height:0}
+#pad div{position:absolute;box-sizing:border-box}
+.z{bottom:100px;width:125px;height:125px}
+.b{width:50px;height:50px;line-height:50px;text-align:center;border:1px solid #ccc;border-radius:50%;font-size:30px;font-weight:bold;background:rgba(255,255,255,.15)}
+.r{height:31px;line-height:31px;border-radius:5px}
+.d{left:0;top:0;width:100%;height:100%;opacity:.7}
+.d i{position:absolute;background:#787878;border-radius:5px}
+.d i:nth-of-type(1){left:0;width:100%;top:45px;height:36px}.d i:nth-of-type(2){top:0;height:100%;left:45px;width:36px}
+.d b{position:absolute;width:0;height:0;border:8px solid transparent;z-index:1}
+.b{color:#ccc;font-family:sans-serif;transition:background .2s}.b.on{background:#000000ad}
+#toggle{display:block;width:100%;background:#111;color:#999;border:0;border-bottom:1px solid #333;padding:5px 10px;font:inherit;font-size:12px}
+.off{display:none!important}
+</style></head><body>
+<div id="menu"><label>.nds 선택<input type="file" id="rom"></label><label>세이브 불러오기<input type="file" id="imp"></label><button id="exp">세이브 내보내기</button><a href="./">GBA로</a><span id="msg">엔진 준비 중</span></div>
+<button type="button" id="toggle">▲ 메뉴 올리기</button>
+<canvas id="top" width="256" height="192"></canvas><canvas id="bot" width="256" height="192"></canvas>
+<div id="pad">
+<div class="z" style="left:10px"><div class="d" data-d="1"><i></i><i></i><b style="left:54.5px;top:0;border-bottom-color:#333"></b><b style="left:54.5px;bottom:0;border-top-color:#333"></b><b style="left:0;top:54.5px;border-right-color:#333"></b><b style="right:0;top:54.5px;border-left-color:#333"></b></div>
+<div class="b r" data-k="10" style="left:3px;top:-90px">L</div></div>
+<div class="z" style="right:10px;width:130px;height:130px">
+<div class="b" data-k="7" style="left:81px;top:40px">A</div><div class="b" data-k="6" style="left:40px;top:80px">B</div>
+<div class="b" data-k="9" style="left:40px;top:0">X</div><div class="b" data-k="8" style="left:0;top:40px">Y</div>
+<div class="b r" data-k="11" style="right:3px;top:-90px">R</div></div>
+<div style="left:50%;margin-left:-62px;bottom:60px;width:124px;height:30px">
+<div class="b r" data-k="5" style="left:60px;font-size:15px;font-weight:normal">Start</div><div class="b r" data-k="4" style="left:-5px;font-size:15px;font-weight:normal">Select</div>
+<div class="b r" data-s="f" style="left:-35px;top:50px;font-size:15px;font-weight:normal">Fast</div><div class="b r" data-s="s" style="left:95px;top:50px;font-size:15px;font-weight:normal">Slow</div></div>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)},ready=false;
+var Module={onAbort:function(){$('msg').textContent='엔진을 켤 수 없어요 (메모리 부족일 수 있어요)'}};
+function wasmReady(){ready=true;Module._setSampleRate(47860);$('msg').textContent='게임을 선택하세요'} // 엔진이 준비되면 호출
+</script>
+<script src="nds-core.js"></script>
+<script>
+// 키 번호: 오른0 왼1 아래2 위3 SEL4 ST5 B6 A7 Y8 X9 L10 R11
+var speed=1,keys=0,touched=0,tx=0,ty=0,id=null,running=false,ac=null,when=0,flag=0,fb=[],aptr,last=0,acc=0;
+function input(e){
+  if(e.target.closest('#menu,#toggle'))return;
+  e.preventDefault();keys=0;touched=0;speed=1;
+  document.querySelectorAll('.b.on').forEach(function(b){b.classList.remove('on')});
+  var r=$('bot').getBoundingClientRect();
+  Array.prototype.forEach.call(e.touches,function(t){
+    var el=document.elementFromPoint(t.clientX,t.clientY);
+    if(el&&el.classList.contains('b'))el.classList.add('on');
+    if(el&&el.dataset.s)speed=el.dataset.s==='f'?4:0.5;
+    var pad=el&&el.closest('[data-d]');
+    if(pad){var q=pad.getBoundingClientRect(),x=t.clientX-q.left-q.width/2,y=t.clientY-q.top-q.height/2;
+      if(x>18)keys|=1;if(x<-18)keys|=2;if(y>18)keys|=4;if(y<-18)keys|=8}
+    else if(el&&el.dataset.k)keys|=1<<el.dataset.k;
+    else if(el===$('bot')){touched=1;tx=Math.max(0,Math.min(255,(t.clientX-r.left)/r.width*256));ty=Math.max(0,Math.min(191,(t.clientY-r.top)/r.height*192))}
+  });
+  if(ac&&ac.state!=='running')ac.resume();
+}
+['touchstart','touchmove','touchend','touchcancel'].forEach(function(n){document.addEventListener(n,input,{passive:false})});
+function db(mode,fn){return new Promise(function(res,rej){var o=indexedDB.open('nds-sav',1);o.onupgradeneeded=function(){o.result.createObjectStore('s')};o.onerror=function(){rej(o.error)};
+  o.onsuccess=function(){var tx=o.result.transaction('s',mode),q=fn(tx.objectStore('s'));tx.oncomplete=function(){o.result.close();res(q.result)};tx.onerror=function(){rej(tx.error)}}})}
+function gameId(){return localStorage.getItem('nds-last')}
+function saveNow(){var n=Module._savGetSize();if(!running||n<=0)return;var p=Module._savGetPointer(0);
+  db('readwrite',function(s){return s.put(Module.HEAPU8.slice(p,p+n),gameId())}).then(function(){$('msg').textContent='세이브 보관 완료'},function(){$('msg').textContent='세이브 보관 실패'})}
+$('rom').onchange=async function(){
+  var f=this.files[0];if(!f||!ready)return;
+  if(running){location.reload();return}
+  if(!/\.nds$/i.test(f.name)){$('msg').textContent='압축을 푼 .nds 파일을 골라 주세요';return}
+  ac=new AudioContext();$('msg').textContent='불러오는 중';
+  var b=new Uint8Array(await f.arrayBuffer());
+  localStorage.setItem('nds-last',String.fromCharCode.apply(null,b.subarray(0,16)));
+  var p=Module._prepareRomBuffer(b.length);Module.HEAPU8.set(b,p);
+  var sav=await db('readonly',function(s){return s.get(gameId())});
+  if(sav){var q=Module._savGetPointer(sav.length);Module.HEAPU8.set(sav,q)}
+  Module._savUpdateChangeFlag();
+  if(Module._loadROM(b.length)!==1){$('msg').textContent='실행할 수 없는 파일이에요';return}
+  var a=Module._getSymbol(4);
+  for(var i=0;i<2;i++)fb[i]=new ImageData(new Uint8ClampedArray(Module.HEAPU8.buffer,a+196608*i,196608),256,192);
+  aptr=Module._getSymbol(6);running=true;$('msg').textContent='실행 중';fold(true);
+  setInterval(function(){var c=Module._savUpdateChangeFlag();if(!c&&flag)saveNow();flag=c},1000);
+  requestAnimationFrame(loop);
+};
+function sound(){
+  var n=Module._fillAudioBuffer(4096);if(!n||!ac)return;
+  if(when>ac.currentTime+0.15)return;
+  var s=new Int16Array(Module.HEAPU8.buffer,aptr,n*2),buf=ac.createBuffer(2,n,47860);
+  for(var c=0;c<2;c++){var d=buf.getChannelData(c);for(var i=0;i<n;i++)d[i]=s[i*2+c]/32768}
+  var src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);
+  when=Math.max(when,ac.currentTime+0.02);src.start(when);when+=buf.duration;
+}
+// 60프레임 기준. 밀리면 화면은 최대 1장만 건너뜀
+function loop(t){
+  requestAnimationFrame(loop);
+  acc=Math.min(acc+(last?t-last:16.7)*speed,34*Math.max(speed,1));last=t;
+  var n=Math.floor((acc+2)/16.7);if(n<1)return;n=Math.min(n,speed>1?8:2);acc=Math.max(0,acc-n*16.7);
+  for(var i=0;i<n;i++){Module._runFrame(i===n-1?1:0,keys,touched,tx,ty);if(speed===1)sound()}
+  var a=$('top').getContext('2d'),b=$('bot').getContext('2d');a.putImageData(fb[0],0,0);b.putImageData(fb[1],0,0);
+}
+function fold(f){$('menu').classList.toggle('off',f);$('toggle').textContent=f?'▼ 메뉴 내리기':'▲ 메뉴 올리기'}
+$('toggle').onclick=function(){fold(!$('menu').classList.contains('off'))};
+$('imp').onchange=async function(){
+  var f=this.files[0];if(!f)return;
+  if(!gameId()){$('msg').textContent='게임을 한 번 켠 뒤 불러오세요';return}
+  var b=new Uint8Array(await f.arrayBuffer());
+  if(String.fromCharCode.apply(null,b.subarray(b.length-16))==='|-DESMUME SAVE-|')b=b.slice(0,b.length-122);
+  if(!confirm('마지막으로 켠 게임의 세이브를 이 파일로 바꿀까요?'))return;
+  running=false;await db('readwrite',function(s){return s.put(b,gameId())});location.reload();
+};
+$('exp').onclick=async function(){
+  var s=gameId()&&await db('readonly',function(o){return o.get(gameId())});
+  if(!s){$('msg').textContent='보관된 세이브가 없어요';return}
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s]));a.download=gameId().slice(0,12).trim()+'.sav';a.click();
+};
+</script></body></html>
