@@ -29,6 +29,7 @@
         gl = glc.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }); } } catch (e) {}
       if (gl) M.recoreWebGL = gl;
       M._recore_option_set(str('melonds_opengl_renderer'), str(gl ? 'enabled' : 'disabled'));
+      if (gl) M._recore_option_set(str('melonds_opengl_better_polygons'), str('enabled')); // 3D 이음새의 점/선 줄이기 시도
       if (gl) M._recore_hw_attach(); // 게임을 불러오기 전에 GPU를 알려 줘야 함
       var p = M._recore_alloc(rom.length); if (!p) return false;
       M.HEAPU8.set(rom, p);
