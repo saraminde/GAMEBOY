@@ -174,8 +174,8 @@ function shade(name){
   catch(e){gls=null;fresh('top',256,192);fresh('bot',256,192);$('msg').textContent='이 폰에서는 이 쉐이더를 쓸 수 없어요';console.error(e)}
   $('top').style.imageRendering=$('bot').style.imageRendering=opt.o_px?'pixelated':'auto';draw();
 }
-var shown=0,since=0,ran=0;
-function meter(){var t=performance.now();shown++;if(t-since>=1000){var k=1000/(t-since);$('fps').textContent='화면 '+Math.round(shown*k)+' · 게임 '+Math.round(ran*k);shown=0;ran=0;since=t}}
+var shown=0,since=0,ran=0,calc=0,done=0;
+function meter(){var t=performance.now();shown++;if(t-since>=1000){var k=1000/(t-since);$('fps').textContent='화면 '+Math.round(shown*k)+' · 게임 '+Math.round(ran*k)+(done?' · 계산 '+(calc/done).toFixed(1)+'ms':'');calc=0;done=0;shown=0;ran=0;since=t}}
 function draw(){
   if(!fb[0])return;frame++;
   if(gls){gls.forEach(function(x,i){var g=x.g;g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,192,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(fb[i].data.buffer,fb[i].data.byteOffset,196608));g.uniform1i(x.count,frame);g.drawArrays(g.TRIANGLE_STRIP,0,4)});return}
@@ -237,7 +237,9 @@ function loop(t){
   acc-=n;if(n<1)return;ran+=n;
   if(!(opt.o_skip&&(count&1)))meter(); // 실제로 그린 화면 수
   for(var i=0;i<n;i++){
+    var t0=performance.now();
     Module._runFrame(i===n-1&&!(opt.o_skip&&(count&1))?1:0,keys,touched,tx,ty);
+    calc+=performance.now()-t0;done++;
     if(speed===1)sound();
   }
   draw();
