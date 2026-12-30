@@ -59,6 +59,7 @@ canvas{display:block;margin:0 auto;width:100%;aspect-ratio:4/3;image-rendering:p
 <h4>게임 속도</h4><div class="seg" id="spd"><button data-v="0.5">0.5×</button><button data-v="1" class="sel">1×</button><button data-v="1.5">1.5×</button><button data-v="2">2×</button><button data-v="3">3×</button><button data-v="4">4×</button></div>
 <h4>성능 · 화면 · 소리</h4><div class="group">
 <label class="row"><span>화면 절약<small>한 장 걸러 그려요 (프레임 스킵 1)</small></span><input type="checkbox" id="o_skip"></label>
+<label class="row"><span>GPU 렌더러<small>바꾸면 게임이 다시 시작돼요. 쉐이더는 끄고 써요</small></span><input type="checkbox" id="o_gpu"></label>
 <label class="row"><span>소리<small>끄면 조금 가벼워져요</small></span><input type="checkbox" id="o_snd" checked></label>
 <label class="row"><span>쉐이더<small>화면 효과</small></span><select id="o_fx"><option value="">없음</option></select></label>
 <label class="row"><span>원래 속도 유지<small>밀리면 화면을 최대 1장 건너뜀</small></span><input type="checkbox" id="o_sync"></label>
@@ -181,6 +182,9 @@ var shown=0,since=0,ran=0,calc=0,done=0;
 function meter(){var t=performance.now();shown++;if(t-since>=1000){var k=1000/(t-since);$('fps').textContent='화면 '+Math.round(shown*k)+' · 게임 '+Math.round(ran*k)+(done?' · 계산 '+(calc/done).toFixed(1)+'ms':'');calc=0;done=0;shown=0;ran=0;since=t}}
 function draw(){
   if(!fb[0])return;frame++;
+  if(Module.gpu){if(gls){$('o_fx').value=opt.o_fx='';shade('')}
+    if(!ctx)ctx=['top','bot'].map(function(i){return $(i).getContext('2d',{alpha:false})});
+    ctx[0].drawImage(Module.gpu,0,0,256,192,0,0,256,192);ctx[1].drawImage(Module.gpu,0,192,256,192,0,0,256,192);return}
   if(gls){gls.forEach(function(x,i){var g=x.g;g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,192,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(fb[i].data.buffer,fb[i].data.byteOffset,196608));g.uniform1i(x.count,frame);g.drawArrays(g.TRIANGLE_STRIP,0,4)});return}
   if(!ctx)ctx=['top','bot'].map(function(i){return $(i).getContext('2d',{alpha:false,desynchronized:true})});
   ctx[0].putImageData(fb[0],0,0);ctx[1].putImageData(fb[1],0,0);
@@ -191,6 +195,8 @@ function apply(){$('fps').classList.toggle('off',!opt.o_fps);$('open').style.opa
   try{localStorage.setItem('nds-opt',JSON.stringify(opt))}catch(e){}}
 Object.keys(opt).forEach(function(k){var el=$(k),box=el.type==='checkbox';el[box?'checked':'value']=opt[k];el.oninput=function(){opt[k]=box?el.checked:(el.type==='range'?+el.value:el.value);apply()}});
 apply();
+$('o_gpu').checked=localStorage.getItem('nds-gpu')==='1';
+$('o_gpu').onchange=function(){var v=this.checked?'1':'0';saveNow().then(function(){localStorage.setItem('nds-gpu',v);location.reload()})};
 $('quit').onclick=function(){saveNow().then(function(){location.href='./'})};
 $('rom').onchange=function(){load(this.files[0])};
 // GBA 화면의 플레이 버튼에서 넘어온 경우 바로 실행
