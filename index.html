@@ -423,7 +423,7 @@
           tx.onabort = function () { rej(tx.error); };
         };
       });
-    }).then(function () { starting = false; location.href = 'nds.html#play'; })
+    }).then(function () { starting = false; location.href = 'nds-jit.html#play'; })
       .catch(function () { starting = false; errorBox.textContent = 'NDS 플레이어로 넘기지 못했어요. 저장 공간을 확인해 주세요.'; });
   }
 

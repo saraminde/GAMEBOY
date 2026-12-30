@@ -121,7 +121,7 @@ function input(e){
   if(ac&&ac.state!=='running')ac.resume();
 }
 ['touchstart','touchmove','touchend','touchcancel'].forEach(function(n){document.addEventListener(n,input,{passive:false})});
-function db(mode,fn){return new Promise(function(res,rej){var o=indexedDB.open('nds-sav-jit',1);o.onupgradeneeded=function(){o.result.createObjectStore('s')};o.onerror=function(){rej(o.error)};
+function db(mode,fn){return new Promise(function(res,rej){var o=indexedDB.open('nds-sav',1);o.onupgradeneeded=function(){o.result.createObjectStore('s')};o.onerror=function(){rej(o.error)};
   o.onsuccess=function(){var tx=o.result.transaction('s',mode),q=fn(tx.objectStore('s'));tx.oncomplete=function(){o.result.close();res(q.result)};tx.onerror=function(){rej(tx.error)}}})}
 function gameId(){return localStorage.getItem('nds-last')}
 function saveNow(){var n=Module._savGetSize();if(!running||n<=0)return Promise.resolve();var p=Module._savGetPointer(0),b=Module.HEAPU8.slice(p,p+n),id=gameId();
@@ -137,6 +137,8 @@ $('bak').onclick=async function(){
   var box=$('list');box.textContent='';keys=0;touched=0;$('bwin').classList.remove('off');
   var id=gameId(),l=id&&await db('readonly',function(s){return s.get('bak:'+id)})||[],u=id&&await db('readonly',function(s){return s.get('undo:'+id)});
   item('지금 세이브 파일로 내보내기',exportSave);
+  var first=id&&await db('readonly',function(s){return s.get('before-jit:'+id)});
+  if(first)item('JIT 쓰기 전 세이브',function(){restore(first)});
   l.forEach(function(x){item(new Date(x.time).toLocaleString('ko-KR')+' 백업',function(){restore(x.bytes)})});
   if(u)item('바꾸기 전 세이브',function(){restore(u)});
 };
@@ -171,7 +173,7 @@ function free(){(gls||[]).forEach(function(x){var e=x&&x.g.getExtension('WEBGL_l
 function shade(name){
   if(name===fxName)return;fxName=name;free();ctx=null;gls=null;
   var dpr=Math.min(window.devicePixelRatio||1,2),w=Math.round(Math.min(innerWidth*dpr,1024)),code=SHADERS[name];
-  try{gls=['top','bot'].map(function(id){var big=code&&name!=='WebGL 빠른 그리기',c=fresh(id,big?w:256,big?w*3/4:192);return code?build(c,code):null});if(!code)gls=null;$('msg').textContent=running?'실행 중':$('msg').textContent}
+  try{gls=['top','bot'].map(function(id){var big=code&&name!=='WebGL 빠른 그리기',c=fresh(id,big?w:256,big?w*3/4:192);return code?build(c,code):null});if(!code)gls=null;$('msg').textContent=running?'실행 중 · JIT':$('msg').textContent}
   catch(e){gls=null;fresh('top',256,192);fresh('bot',256,192);$('msg').textContent='이 폰에서는 이 쉐이더를 쓸 수 없어요';console.error(e)}
   $('top').style.imageRendering=$('bot').style.imageRendering=opt.o_px?'pixelated':'auto';draw();
 }
@@ -203,18 +205,21 @@ async function load(f,saved){
   var b=new Uint8Array(await f.arrayBuffer());
   localStorage.setItem('nds-last',String.fromCharCode.apply(null,b.subarray(0,16)));
   var sav=await db('readonly',function(s){return s.get(gameId())})||await original(gameId());
+  // JIT로 처음 켤 때의 세이브를 따로 한 벌 남겨 둠
+  if(sav&&!(await db('readonly',function(s){return s.get('before-jit:'+gameId())})))await db('readwrite',function(s){return s.put(sav,'before-jit:'+gameId())});
+  if(sav&&String.fromCharCode.apply(null,sav.subarray(sav.length-16))==='|-DESMUME SAVE-|')sav=sav.slice(0,sav.length-122);
   if(!Module.load(b,sav)){$('msg').textContent='실행할 수 없는 파일이에요';return}
   Module._savUpdateChangeFlag();
   var a=Module._getSymbol(4);
   for(var i=0;i<2;i++)fb[i]=new ImageData(new Uint8ClampedArray(Module.HEAPU8.buffer,a+196608*i,196608),256,192);
-  aptr=Module._getSymbol(6);running=true;$('msg').textContent='실행 중';
+  aptr=Module._getSymbol(6);running=true;$('msg').textContent='실행 중 · JIT';
   setInterval(function(){var c=Module._savUpdateChangeFlag();if(!c&&flag)saveNow();flag=c},1000);
   requestAnimationFrame(loop);
 };
 function original(id){return new Promise(function(res){var o=indexedDB.open('nds-sav',1);o.onupgradeneeded=function(){o.result.createObjectStore('s')};o.onerror=function(){res()};
   o.onsuccess=function(){var q=o.result.transaction('s').objectStore('s').get(id);q.onsuccess=function(){o.result.close();res(q.result)}}})}
 function remember(f){
-  return; // 시험판은 메인 화면의 플레이 목록을 바꾸지 않음
+
   db('readwrite',function(s){return s.put(f,'_pending')}).catch(function(){$('msg').textContent='게임을 기억하지 못했어요. 저장 공간을 확인해 주세요'});
   var o=indexedDB.open('gba-rom-v1',1);o.onupgradeneeded=function(){o.result.createObjectStore('roms')};
   o.onsuccess=function(){var t=o.result.transaction('roms','readwrite');t.objectStore('roms').put({name:f.name,blob:f},'last');t.oncomplete=function(){o.result.close()}};
