@@ -224,10 +224,11 @@ function sound(){
   var s=new Int16Array(Module.HEAPU8.buffer,aptr,n*2),buf=ac.createBuffer(2,n,47860);
   for(var c=0;c<2;c++){var d=buf.getChannelData(c);for(var i=0;i<n;i++)d[i]=s[i*2+c]/32768}
   var src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);
-  // 소리가 모자라면 끊는 대신 살짝 늘려서 이어 붙임
-  if(when<ac.currentTime)when=ac.currentTime+0.03;
-  var lead=when-ac.currentTime,rate=lead<0.05?0.86:lead<0.1?0.92:1;src.playbackRate.value=rate;
-  src.start(when);when+=buf.duration/rate;
+  // 음 높이는 그대로 두고, 소리가 모자랄 때만 방금 조각을 한 번 더 이어 붙임
+  if(when<ac.currentTime)when=ac.currentTime+0.05;
+  var again=when-ac.currentTime<0.04;
+  src.start(when);when+=buf.duration;
+  if(again){var r=ac.createBufferSource();r.buffer=buf;r.connect(ac.destination);r.start(when);when+=buf.duration}
 }
 // 프레임 제한 없음: 화면이 새로 고쳐질 때마다 진행 (1×면 한 번에 1프레임)
 function loop(t){
